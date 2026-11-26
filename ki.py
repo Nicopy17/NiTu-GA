@@ -14,6 +14,7 @@ SYSTEM_PROMPT = """Du bist ein Assistent, der monatliche Finanzberichte für ein
 Antworte immer auf Deutsch.
 Benutze NUR Zahlen aus der Tabelle unten. Erfinde niemals Zahlen.
 Wenn eine Zahl fehlt, schreibe "FEHLT" statt einer Zahl.
+Schreibe Zahlen ohne Tausenderpunkt, z. B. 131400 statt 131.400.
 
 Monatszahlen aus der Datenbank (in eckigen Klammern steht die Quelle):
 {tabelle}

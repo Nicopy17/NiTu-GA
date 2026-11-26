@@ -1,10 +1,12 @@
 # NiTu-GA – KI-Berichtsgenerator
-# Excel hochladen (#19), in SQLite speichern und Bericht per Chat mit Ollama (#22)
+# Excel hochladen (#19), in SQLite speichern, Bericht per Chat mit Ollama (#22),
+# Quellen zu jeder Zahl (#23) und fehlende Werte melden (#24)
 
 import pandas as pd
 import streamlit as st
 
 from datenbank import speichere_excel, zahlen_als_text
+from pruefung import fehlende_werte, quellen_zum_bericht
 from ki import OLLAMA_HOST_NAME, OLLAMA_MODEL, frage_ki
 
 st.set_page_config(page_title="NiTu-GA Berichtsgenerator", page_icon="📊")
@@ -34,6 +36,24 @@ st.success(f"{len(tabelle)} Zeilen aus „{datei.name}“ eingelesen und in der 
 with st.expander("Eingelesene Zahlen anzeigen"):
     st.dataframe(tabelle)
 
+# Fehlende Werte sofort melden (Issue #24)
+for zeile, spalte in fehlende_werte(datei.name):
+    st.warning(f"Fehlender Wert: „{spalte}“ in Zeile {zeile} ist leer. Bitte in der Excel nachtragen.")
+
+
+def zeige_pruefung(bericht):
+    """Zeigt unter dem Bericht, woher jede Zahl kommt (Issue #23)."""
+    with st.expander("Quellen der Zahlen prüfen"):
+        quellen = quellen_zum_bericht(bericht, datei.name)
+        if not quellen:
+            st.write("Im Bericht wurden keine Zahlen gefunden.")
+        for zahl, quelle in quellen:
+            if quelle:
+                st.write(f"✅ {zahl} → {quelle}")
+            else:
+                st.write(f"⚠️ {zahl} → steht nicht in den Daten (berechnet oder erfunden?), bitte prüfen")
+
+
 # 4. Chat mit der KI (Schritt 2, Issue #22)
 st.subheader("Auftrag an die KI")
 st.caption(f"Modell: {OLLAMA_MODEL} auf {OLLAMA_HOST_NAME}")
@@ -44,6 +64,8 @@ if "verlauf" not in st.session_state:
 
 for nachricht in st.session_state["verlauf"]:
     st.chat_message(nachricht["role"]).markdown(nachricht["content"])
+    if nachricht["role"] == "assistant":
+        zeige_pruefung(nachricht["content"])
 
 auftrag = st.chat_input("z. B. Baue mir den Finanzbericht für diesen Monat")
 
@@ -60,4 +82,5 @@ if auftrag:
             st.stop()
 
     st.chat_message("assistant").markdown(antwort)
+    zeige_pruefung(antwort)
     st.session_state["verlauf"].append({"role": "assistant", "content": antwort})
