@@ -1,16 +1,22 @@
 # NiTu-GA – KI-Berichtsgenerator
 # Excel hochladen (#19), in SQLite speichern, Bericht per Chat mit Ollama (#22),
-# Quellen zu jeder Zahl (#23) und fehlende Werte melden (#24)
+# Quellen zu jeder Zahl (#23), fehlende Werte melden (#24), Vorlagen (#17, #18),
+# Freigabe (#26), HTML-Export (#27) und Löschen nach 24 Stunden (#28)
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
-from datenbank import speichere_excel, zahlen_als_text
+from bericht import baue_bericht, markiere_entwurf
+from datenbank import loesche_alte_daten, monate, speichere_excel, zahlen_als_text
 from pruefung import fehlende_werte, quellen_zum_bericht
 from ki import OLLAMA_HOST_NAME, OLLAMA_MODEL, frage_ki
+from vorlagen import lade_vorlage, speichere_vorlage, vorlagen_namen
 
 st.set_page_config(page_title="NiTu-GA Berichtsgenerator", page_icon="📊")
 st.title("📊 Finanzbericht-Generator")
+
+loesche_alte_daten()
 
 # 1. Datei hochladen
 datei = st.file_uploader("Excel-Datei mit den Monatszahlen hochladen", type=["xlsx"])
@@ -54,7 +60,22 @@ def zeige_pruefung(bericht):
                 st.write(f"⚠️ {zahl} → steht nicht in den Daten (berechnet oder erfunden?), bitte prüfen")
 
 
-# 4. Chat mit der KI (Schritt 2, Issue #22)
+# 4. Vorlage speichern und auswählen, Monat wählen (Issues #17 und #18)
+st.subheader("Vorlage und Monat")
+neue_vorlage = st.file_uploader("Neue HTML-Vorlage speichern", type=["html"])
+if neue_vorlage is not None:
+    try:
+        speichere_vorlage(neue_vorlage.name, neue_vorlage.getvalue().decode("utf-8"))
+    except UnicodeDecodeError:
+        st.error("Die Vorlage konnte nicht gelesen werden. Bitte als UTF-8 speichern und neu hochladen.")
+
+vorlage_name = st.selectbox("Vorlage", vorlagen_namen(), placeholder="Noch keine Vorlage gespeichert")
+monatsliste = monate(datei.name)
+zeile = st.selectbox(
+    "Monat", list(monatsliste), index=len(monatsliste) - 1, format_func=lambda z: monatsliste[z]
+)
+
+# 5. Chat mit der KI (Issue #22)
 st.subheader("Auftrag an die KI")
 st.caption(f"Modell: {OLLAMA_MODEL} auf {OLLAMA_HOST_NAME}")
 
@@ -76,7 +97,15 @@ if auftrag:
     with st.spinner("Die KI schreibt den Bericht ..."):
         try:
             # Die KI bekommt die Zahlen per SQL-Abfrage aus der Datenbank
-            antwort = frage_ki(auftrag, zahlen_als_text(datei.name))
+            if vorlage_name:
+                # Die Zahlen stehen schon in der Vorlage. Die KI bekommt nur den gewählten Monat,
+                # damit sie beim Text keine Monate verwechselt.
+                zusatz = (
+                    f" Es geht um {monatsliste[zeile]}. Schreibe nur 2 bis 3 Sätze Fließtext, keine Tabelle."
+                )
+                antwort = frage_ki(auftrag + zusatz, zahlen_als_text(datei.name, [zeile]))
+            else:
+                antwort = frage_ki(auftrag, zahlen_als_text(datei.name, list(monatsliste)))
         except Exception as fehler:
             st.error(f"Die KI ist nicht erreichbar. Läuft `ollama serve`? ({fehler})")
             st.stop()
@@ -84,3 +113,40 @@ if auftrag:
     st.chat_message("assistant").markdown(antwort)
     zeige_pruefung(antwort)
     st.session_state["verlauf"].append({"role": "assistant", "content": antwort})
+    # Merken, zu welcher Datei und welchem Monat der Text gehört
+    st.session_state["ki_text"] = (datei.name, zeile, antwort)
+
+# 6. Bericht aus Vorlage, Zahlen und KI-Text bauen
+st.subheader("Bericht")
+if not vorlage_name:
+    st.info("Speichere oben eine HTML-Vorlage, dann erscheint hier der Bericht.")
+    st.stop()
+
+text_datei, text_zeile, ki_text = st.session_state.get("ki_text", (None, None, ""))
+if (text_datei, text_zeile) != (datei.name, zeile):
+    st.info("Für diesen Monat gibt es noch keinen Text. Gib der KI unten einen Auftrag.")
+    st.stop()
+
+bericht = baue_bericht(lade_vorlage(vorlage_name), datei.name, zeile, ki_text)
+
+# 7. Freigabe (Issue #26): Sie gilt nur für genau diesen Bericht.
+# Ändert sich Text, Monat, Vorlage oder Zahl, ist er wieder ein Entwurf.
+freigegeben = st.session_state.get("freigegebener_bericht") == bericht
+if not freigegeben:
+    st.warning("Entwurf: Bitte Zahlen und Text prüfen.")
+    if st.button("Bericht freigeben"):
+        st.session_state["freigegebener_bericht"] = bericht
+        st.rerun()
+else:
+    st.success("Der Bericht ist freigegeben.")
+
+ausgabe = bericht if freigegeben else markiere_entwurf(bericht)
+components.html(ausgabe, height=600, scrolling=True)
+
+# 8. HTML-Export (Issue #27)
+st.download_button(
+    "Bericht herunterladen" if freigegeben else "Entwurf herunterladen",
+    ausgabe,
+    file_name="bericht.html" if freigegeben else "bericht_entwurf.html",
+    mime="text/html",
+)

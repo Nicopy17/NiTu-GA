@@ -22,12 +22,23 @@ def verbinden():
                wert         TEXT
            )"""
     )
+    # Merkt sich, wann eine Datei hochgeladen wurde (für das Löschen nach 24 Stunden)
+    db.execute("CREATE TABLE IF NOT EXISTS uploads (quelle_datei TEXT PRIMARY KEY, hochgeladen_am TEXT)")
+    db.execute("PRAGMA secure_delete = ON")  # gelöschte Werte auch in der Datei überschreiben
     return db
+
+
+def loesche_alte_daten():
+    """Löscht alle Zahlen, deren Upload länger als 24 Stunden her ist (#28)."""
+    with verbinden() as db:
+        db.execute("DELETE FROM uploads WHERE hochgeladen_am <= datetime('now', '-24 hours')")
+        db.execute("DELETE FROM zahlen WHERE quelle_datei NOT IN (SELECT quelle_datei FROM uploads)")
 
 
 def speichere_excel(tabelle, dateiname):
     """Schreibt alle Werte der Excel-Tabelle in die Datenbank."""
     with verbinden() as db:
+        db.execute("INSERT OR IGNORE INTO uploads VALUES (?, datetime('now'))", (dateiname,))
         # Alte Werte derselben Datei löschen, damit nichts doppelt drin steht
         db.execute("DELETE FROM zahlen WHERE quelle_datei = ?", (dateiname,))
         for index, reihe in tabelle.iterrows():
@@ -49,14 +60,24 @@ def lade_zahlen(dateiname):
     """Holt alle Werte einer Datei per SQL-Abfrage aus der Datenbank."""
     with verbinden() as db:
         return db.execute(
-            "SELECT zeile, spalte, wert FROM zahlen WHERE quelle_datei = ? ORDER BY zeile",
+            "SELECT zeile, spalte, wert FROM zahlen WHERE quelle_datei = ? ORDER BY zeile, rowid",
             (dateiname,),
         ).fetchall()
 
 
-def zahlen_als_text(dateiname):
-    """Macht aus den Datenbank-Zeilen einen Text für die KI, mit Quelle zu jedem Wert."""
+def monate(dateiname):
+    """Gibt zu jeder Excel-Zeile den Wert der ersten Spalte zurück, z. B. {5: "Oktober 2026"}."""
+    ergebnis = {}
+    for zeile, spalte, wert in lade_zahlen(dateiname):
+        ergebnis.setdefault(zeile, wert or f"Zeile {zeile}")
+    return ergebnis
+
+
+def zahlen_als_text(dateiname, nur_zeilen):
+    """Macht aus den gewählten Excel-Zeilen einen Text für die KI, mit Quelle zu jedem Wert."""
     zeilen = []
     for zeile, spalte, wert in lade_zahlen(dateiname):
+        if zeile not in nur_zeilen:
+            continue
         zeilen.append(f"[{dateiname}, Zeile {zeile}] {spalte}: {wert if wert is not None else 'FEHLT'}")
     return "\n".join(zeilen)
