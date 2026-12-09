@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finanzbericht</title>
+  <style>
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; padding: 24px; background: #17191e; color: #f4f5f7; font: 16px/1.5 "Open Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+    main { max-width: 1120px; margin: 0 auto; }
+    h1 { margin: 0 0 24px; padding-bottom: 16px; border-bottom: 2px solid #e0662b; font-size: 28px; line-height: 1.2; }
+    h2 { margin: 0 0 16px; font-size: 19px; }
+    h3 { margin: 0; font-size: 16px; font-weight: 600; }
+    p { margin: 0; }
+    .kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .kachel, section { padding: 20px; border-radius: 10px; background: #232730; }
+    .zahl { margin: 4px 0 8px; font-size: 26px; font-weight: 600; white-space: nowrap; }
+    .gut { color: #6cc784; font-weight: 600; }
+    .schlecht { color: #ff8a80; font-weight: 600; }
+    .leise { color: #b3b9c4; font-size: 14px; }
+    .mitte { text-align: center; }
+    .grafiken { display: grid; grid-template-columns: 1fr 2fr; gap: 16px; margin-bottom: 16px; }
+    section { min-width: 0; margin-bottom: 16px; }
+    .grafiken section { margin: 0; }
+    svg { display: block; width: 100%; }
+    svg text { font-variant-numeric: tabular-nums; }
+    .ring { max-width: 280px; margin: 24px auto 8px; }
+    .verlauf { min-width: 480px; }
+    .verlauf text { fill: #b3b9c4; font-size: 12px; }
+    .legende { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 12px; font-size: 14px; }
+    .legende i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { padding: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    th { background: #2f3440; }
+    th:first-child, td:first-child { text-align: left; }
+    tbody tr:nth-child(even) { background: #2a2f39; }
+    .aktuell td { font-weight: bold; }
+    .text { max-width: 70ch; }
+    mark { padding: 0 6px; border-radius: 4px; background: #ffd866; color: #3d2f00; font-weight: bold; }
+    @media (max-width: 760px) { body { padding: 16px; } .grafiken { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Finanzbericht {{MONAT}}</h1>
+    <div class="kacheln">{{KACHELN}}</div>
+    <div class="grafiken">
+      <section><h2>Gewinn vom Umsatz</h2>{{RING: Gewinn (€) / Umsatz (€)}}</section>
+      <section><h2>Verlauf in Euro</h2>{{VERLAUF: Umsatz (€), Personalkosten (€), Gewinn (€)}}</section>
+    </div>
+    <section><h2>Zusammenfassung</h2><p class="text">{{TEXT}}</p></section>
+    <section><h2>Alle Zahlen</h2>{{TABELLE}}</section>
+  </main>
+</body>
+</html>

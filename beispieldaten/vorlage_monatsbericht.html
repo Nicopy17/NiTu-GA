@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monatsbericht</title>
+  <style>
+    body { max-width: 720px; margin: 0 auto; padding: 24px 16px; background: #fcfcfd; color: #1d2733; font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; }
+    h1 { margin: 0 0 24px; font-size: 28px; line-height: 1.2; }
+    h2 { margin: 32px 0 8px; font-size: 19px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #d5dae1; font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; }
+    .gewinn td { font-weight: bold; border-bottom: 0; }
+    mark { background: #ffe08a; color: #4a3600; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Finanzbericht {{Monat}}</h1>
+  <table>
+    <tr><th scope="col">In Euro</th><th scope="col">{{Monat}}</th><th scope="col">{{Vormonat: Monat}}</th></tr>
+    <tr><td>Umsatz</td><td>{{Umsatz (€)}}</td><td>{{Vormonat: Umsatz (€)}}</td></tr>
+    <tr><td>Materialkosten</td><td>{{Materialkosten (€)}}</td><td>{{Vormonat: Materialkosten (€)}}</td></tr>
+    <tr><td>Personalkosten</td><td>{{Personalkosten (€)}}</td><td>{{Vormonat: Personalkosten (€)}}</td></tr>
+    <tr><td>Sonstige Kosten</td><td>{{Sonstige Kosten (€)}}</td><td>{{Vormonat: Sonstige Kosten (€)}}</td></tr>
+    <tr class="gewinn"><td>Gewinn</td><td>{{Gewinn (€)}}</td><td>{{Vormonat: Gewinn (€)}}</td></tr>
+  </table>
+  <h2>Zusammenfassung</h2>
+  <p>{{TEXT}}</p>
+</body>
+</html>
