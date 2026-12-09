@@ -3,6 +3,8 @@
 # Quellen zu jeder Zahl (#23), fehlende Werte melden (#24), Vorlagen (#17, #18),
 # Freigabe (#26), HTML-Export (#27) und Löschen nach 24 Stunden (#28)
 
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
@@ -13,7 +15,7 @@ from pruefung import fehlende_werte, quellen_zum_bericht
 from ki import OLLAMA_HOST_NAME, OLLAMA_MODEL, frage_ki
 from vorlagen import lade_vorlage, speichere_vorlage, vorlagen_namen
 
-st.set_page_config(page_title="NiTu-GA Berichtsgenerator", page_icon="📊")
+st.set_page_config(page_title="NiTu-GA Berichtsgenerator", page_icon="📊", layout="wide")
 st.title("📊 Finanzbericht-Generator")
 
 loesche_alte_daten()
@@ -62,6 +64,10 @@ def zeige_pruefung(bericht):
 
 # 4. Vorlage speichern und auswählen, Monat wählen (Issues #17 und #18)
 st.subheader("Vorlage und Monat")
+# Die Dashboard-Vorlage ist immer da und als Standard ausgewählt
+STANDARD_VORLAGE = "vorlage_dashboard.html"
+speichere_vorlage(STANDARD_VORLAGE, (Path(__file__).parent / "beispieldaten" / STANDARD_VORLAGE).read_text("utf-8"))
+
 neue_vorlage = st.file_uploader("Neue HTML-Vorlage speichern", type=["html"])
 if neue_vorlage is not None:
     try:
@@ -69,7 +75,8 @@ if neue_vorlage is not None:
     except UnicodeDecodeError:
         st.error("Die Vorlage konnte nicht gelesen werden. Bitte als UTF-8 speichern und neu hochladen.")
 
-vorlage_name = st.selectbox("Vorlage", vorlagen_namen(), placeholder="Noch keine Vorlage gespeichert")
+namen = vorlagen_namen()
+vorlage_name = st.selectbox("Vorlage", namen, index=namen.index(STANDARD_VORLAGE))
 monatsliste = monate(datei.name)
 zeile = st.selectbox(
     "Monat", list(monatsliste), index=len(monatsliste) - 1, format_func=lambda z: monatsliste[z]
@@ -141,7 +148,7 @@ else:
     st.success("Der Bericht ist freigegeben.")
 
 ausgabe = bericht if freigegeben else markiere_entwurf(bericht)
-components.html(ausgabe, height=600, scrolling=True)
+components.html(ausgabe, height=1000, scrolling=True)
 
 # 8. HTML-Export (Issue #27)
 st.download_button(

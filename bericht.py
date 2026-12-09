@@ -5,11 +5,16 @@
 #   {{Umsatz (€)}}           Wert aus der Spalte "Umsatz (€)" im gewählten Monat
 #   {{Vormonat: Umsatz (€)}} derselbe Wert aus der Zeile darüber
 #   {{TEXT}}                 Text der KI
+#   {{MONAT}}                gewählter Monat (erste Spalte der Excel)
+#   {{KACHELN}}, {{TABELLE}} alle Werte als Kacheln oder Tabelle
+#   {{RING: A / B}}          Anteil A von B in Prozent
+#   {{VERLAUF: A, B, C}}     Liniendiagramm mit bis zu drei Spalten
 
 import html
 import re
 
-from datenbank import lade_zahlen
+import grafik
+from datenbank import lade_zahlen, monate
 
 
 def formatiere(spalte, wert):
@@ -32,6 +37,20 @@ def baue_bericht(vorlage, dateiname, zeile, ki_text):
         name = html.unescape(treffer.group(1)).strip()
         if name == "TEXT":
             return html.escape(ki_text).replace("\n", "<br>")
+
+        # Bausteine für die Dashboard-Vorlage
+        if name == "MONAT":
+            return html.escape(monate(dateiname)[zeile])
+        if name == "KACHELN":
+            return grafik.kacheln(werte, zeile)
+        if name == "TABELLE":
+            return grafik.tabelle(werte, zeile)
+        if name.startswith("RING:") and " / " in name:
+            oben, unten = name[len("RING:"):].split(" / ", 1)
+            return grafik.ring(werte, zeile, oben.strip(), unten.strip())
+        if name.startswith("VERLAUF:"):
+            spalten = [s.strip() for s in name[len("VERLAUF:"):].split(",")]
+            return grafik.verlauf(werte, zeile, spalten)
 
         quell_zeile = zeile
         if name.startswith("Vormonat:"):

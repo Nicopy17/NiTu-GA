@@ -9,6 +9,8 @@
 
 import sqlite3
 
+import pandas as pd
+
 DB_DATEI = "nitu.db"
 
 
@@ -44,7 +46,7 @@ def speichere_excel(tabelle, dateiname):
         for index, reihe in tabelle.iterrows():
             excel_zeile = index + 2  # Zeile 1 in Excel ist die Überschrift
             for spalte, wert in reihe.items():
-                if str(wert) == "nan":
+                if pd.isna(wert):
                     wert = None  # leere Zelle -> NULL
                 elif isinstance(wert, float) and wert.is_integer():
                     wert = str(int(wert))  # 51200.0 -> 51200
