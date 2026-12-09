@@ -21,12 +21,34 @@ Monatszahlen aus der Datenbank (in eckigen Klammern steht die Quelle):
 """
 
 
+TEXT_PROMPT = """Du schreibst die Zusammenfassung eines monatlichen Finanzberichts für einen Geschäftsführer.
+Antworte auf Deutsch mit 2 bis 4 Sätzen Fließtext, ohne Tabelle und ohne Aufzählung.
+Benutze nur die Fakten unten. Übernimm jede Zahl genau so, wie sie dasteht, mit Punkt, Komma und Einheit.
+Rechne nichts aus und erfinde keine Zahlen. Wenn ein Wert FEHLT, schreibe, dass er fehlt.
+
+Fakten:
+{fakten}
+"""
+
+
+def frage_ki_text(auftrag, fakten):
+    """Lässt die KI nur die vom Code geschriebenen Fakten umformulieren (#25)."""
+    return sende([
+        {"role": "system", "content": TEXT_PROMPT.format(fakten=fakten)},
+        {"role": "user", "content": auftrag},
+    ])
+
+
 def frage_ki(auftrag, tabelle_als_text):
     """Schickt den Auftrag und die Tabelle an Ollama und gibt die Antwort als Text zurück."""
-    nachrichten = [
+    return sende([
         {"role": "system", "content": SYSTEM_PROMPT.format(tabelle=tabelle_als_text)},
         {"role": "user", "content": auftrag},
-    ]
+    ])
+
+
+def sende(nachrichten):
+    """Schickt die Nachrichten an Ollama und gibt die Antwort als Text zurück."""
     antwort = requests.post(
         OLLAMA_URL,
         json={"model": OLLAMA_MODEL, "messages": nachrichten, "stream": False},

@@ -1,7 +1,7 @@
 # NiTu-GA – KI-Berichtsgenerator
 # Excel hochladen (#19), in SQLite speichern, Bericht per Chat mit Ollama (#22),
 # Quellen zu jeder Zahl (#23), fehlende Werte melden (#24), Vorlagen (#17, #18),
-# Freigabe (#26), HTML-Export (#27) und Löschen nach 24 Stunden (#28)
+# Freigabe (#26), HTML-Export (#27), Löschen nach 24 Stunden (#28) und Text mit festen Zahlen (#25)
 
 from pathlib import Path
 
@@ -10,9 +10,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from bericht import baue_bericht, markiere_entwurf
-from datenbank import loesche_alte_daten, monate, speichere_excel, zahlen_als_text
+from datenbank import lade_zahlen, loesche_alte_daten, monate, speichere_excel, zahlen_als_text
 from pruefung import fehlende_werte, quellen_zum_bericht
-from ki import OLLAMA_HOST_NAME, OLLAMA_MODEL, frage_ki
+from fakten import fakten_saetze, pruefe_ki_text
+from ki import OLLAMA_HOST_NAME, OLLAMA_MODEL, frage_ki, frage_ki_text
 from vorlagen import lade_vorlage, speichere_vorlage, vorlagen_namen
 
 st.set_page_config(page_title="NiTu-GA Berichtsgenerator", page_icon="📊", layout="wide")
@@ -105,23 +106,33 @@ if auftrag:
         try:
             # Die KI bekommt die Zahlen per SQL-Abfrage aus der Datenbank
             if vorlage_name:
-                # Die Zahlen stehen schon in der Vorlage. Die KI bekommt nur den gewählten Monat,
-                # damit sie beim Text keine Monate verwechselt.
-                zusatz = (
-                    f" Es geht um {monatsliste[zeile]}. Schreibe nur 2 bis 3 Sätze Fließtext, keine Tabelle."
-                )
-                antwort = frage_ki(auftrag + zusatz, zahlen_als_text(datei.name, [zeile]))
+                # Der Code schreibt die Sätze mit den Zahlen, die KI formuliert sie nur um (#25)
+                werte = {(z, spalte): wert for z, spalte, wert in lade_zahlen(datei.name)}
+                fakten = fakten_saetze(werte, zeile, monatsliste[zeile])
+                antwort = frage_ki_text(auftrag, fakten)
             else:
                 antwort = frage_ki(auftrag, zahlen_als_text(datei.name, list(monatsliste)))
         except Exception as fehler:
             st.error(f"Die KI ist nicht erreichbar. Läuft `ollama serve`? ({fehler})")
             st.stop()
 
+    bericht_text = antwort
+    if vorlage_name:
+        probleme = pruefe_ki_text(antwort, fakten)
+        if probleme:
+            # Die KI hat Zahlen verändert: Dann kommen lieber die sicheren Sätze aus den Daten in den Bericht
+            bericht_text = fakten
+            antwort += (
+                "\n\n**Nicht übernommen:** " + " ".join(probleme[:2])
+                + (f" (und {len(probleme) - 2} weitere Probleme)" if len(probleme) > 2 else "")
+                + " Im Bericht stehen deshalb die Sätze direkt aus den Daten."
+            )
+
     st.chat_message("assistant").markdown(antwort)
     zeige_pruefung(antwort)
     st.session_state["verlauf"].append({"role": "assistant", "content": antwort})
     # Merken, zu welcher Datei und welchem Monat der Text gehört
-    st.session_state["ki_text"] = (datei.name, zeile, antwort)
+    st.session_state["ki_text"] = (datei.name, zeile, bericht_text)
 
 # 6. Bericht aus Vorlage, Zahlen und KI-Text bauen
 st.subheader("Bericht")
